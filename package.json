@@ -8,8 +8,8 @@
   },
   "devDependencies": {
     "@types/node": "^22.15.23"
+  },
+  "engines": {
+    "node": "20.x"
   }
- ,"engines": {
-   "node": "20.x"
- }
 }
