@@ -1,102 +1,67 @@
-import React, { useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ThemeProvider, createTheme } from '@mui/material';
 import MainLayout from './components/layout/MainLayout';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
-import { UserProvider } from './contexts/UserContext';
-import { PreEnrollmentProvider } from './contexts/PreEnrollmentContext';
-import { CourseProvider, useCourses } from './contexts/CourseContext';
-import { NotificationProvider } from './contexts/NotificationContext';
 import { BookingProvider } from './contexts/BookingContext';
+import { CourtProvider } from './contexts/CourtContext';
+import { NotificationProvider } from './contexts/NotificationContext';
+import { UserProvider } from './contexts/UserContext';
 import { UserRole } from './types';
-import { defaultCourses } from './utils/defaultCourses';
-import { VirtualEventProvider } from './contexts/VirtualEventContext';
 
-// Lazy load components
 const Login = React.lazy(() => import('./pages/auth/Login'));
 const Register = React.lazy(() => import('./pages/auth/Register'));
 const AdminDashboard = React.lazy(() => import('./pages/admin/Dashboard'));
-const StudentDashboard = React.lazy(() => import('./pages/student/Dashboard'));
-const VisitorDashboard = React.lazy(() => import('./pages/visitor/Dashboard'));
 const UserManagement = React.lazy(() => import('./pages/admin/UserManagement'));
-const CourseManagement = React.lazy(() => import('./pages/admin/CourseManagement'));
-const BookingManagement = React.lazy(() => import('./pages/admin/BookingManagement'));
-const VirtualTour = React.lazy(() => import('./pages/visitor/VirtualTour'));
-const BookingSystem = React.lazy(() => import('./pages/visitor/BookingSystem'));
-const CourseEnrollment = React.lazy(() => import('./pages/student/CourseEnrollment'));
-const OfferedCourses = React.lazy(() => import('./pages/student/OfferedCourses'));
-const EnrolledCourses = React.lazy(() => import('./pages/student/EnrolledCourses'));
-const Profile = React.lazy(() => import('./pages/Profile'));
-const PreEnrollmentManagement = React.lazy(() => import('./pages/admin/PreEnrollmentManagement'));
-const MyBookings = React.lazy(() => import('./pages/visitor/MyBookings'));
-const VirtualEvent = React.lazy(() => import('./pages/admin/VirtualEvent'));
+const CustomerManagement = React.lazy(() => import('./pages/admin/CustomerManagement'));
+const CourtManagement = React.lazy(() => import('./pages/admin/CourtManagement'));
+const BookingManagement = React.lazy(() => import('./pages/admin/PickleballBookingManagement'));
+const CustomerDashboard = React.lazy(() => import('./pages/customer/Dashboard'));
+const AvailableCourts = React.lazy(() => import('./pages/customer/AvailableCourts'));
+const CustomerBookings = React.lazy(() => import('./pages/customer/MyBookings'));
+const BookCourt = React.lazy(() => import('./pages/customer/BookCourt'));
 
 const theme = createTheme({
   palette: {
-    primary: {
-      main: '#2e7d32', // Green shade for farm theme
-    },
-    secondary: {
-      main: '#ff8f00', // Orange shade for contrast
-    },
+    primary: { main: '#00875f' },
+    secondary: { main: '#ff8f00' },
   },
 });
 
-// Protected Route wrapper component
-const ProtectedRoute = ({ children, allowedRoles }: { children: React.ReactNode, allowedRoles: UserRole[] }) => {
+const getDashboardPath = (role: UserRole) =>
+  role === 'admin' ? '/admin/dashboard' : '/customerdashboard';
+
+const ProtectedRoute = ({
+  children,
+  allowedRoles,
+  withLayout = true,
+}: {
+  children: React.ReactNode;
+  allowedRoles: UserRole[];
+  withLayout?: boolean;
+}) => {
   const { isAuthenticated, user } = useAuth();
 
-  if (!isAuthenticated || !user) {
-    return <Navigate to="/login" />;
-  }
+  if (!isAuthenticated || !user) return <Navigate to="/login" />;
+  if (!allowedRoles.includes(user.role)) return <Navigate to={getDashboardPath(user.role)} />;
 
-  if (!allowedRoles.includes(user.role)) {
-    // Redirect to appropriate dashboard based on user role
-    return <Navigate to={`/${user.role}/dashboard`} />;
-  }
-
-  return <MainLayout>{children}</MainLayout>;
+  return withLayout ? <MainLayout>{children}</MainLayout> : <>{children}</>;
 };
 
-// Component to initialize default courses
-const CourseInitializer: React.FC = () => {
-  const { courses, addCourse } = useCourses();
-
-  useEffect(() => {
-    // Only add default courses if no courses exist
-    if (courses.length === 0) {
-      defaultCourses.forEach(course => {
-        addCourse({
-          ...course,
-          status: 'active'
-        });
-      });
-    }
-  }, []);
-
-  return null;
-};
-
-function AppRoutes() {
+const AppRoutes = () => {
   const { user } = useAuth();
 
   return (
     <Routes>
-      {/* Public Routes */}
       <Route
         path="/login"
-        element={
-          user ? <Navigate to={`/${user.role}/dashboard`} /> : <Login />
-        }
+        element={user ? <Navigate to={getDashboardPath(user.role)} /> : <Login />}
       />
       <Route
         path="/register"
-        element={
-          user ? <Navigate to={`/${user.role}/dashboard`} /> : <Register />
-        }
+        element={user ? <Navigate to={getDashboardPath(user.role)} /> : <Register />}
       />
-      
-      {/* Admin Routes */}
+
       <Route
         path="/admin/dashboard"
         element={
@@ -114,23 +79,15 @@ function AppRoutes() {
         }
       />
       <Route
-        path="/admin/courses"
+        path="/courts"
         element={
           <ProtectedRoute allowedRoles={['admin']}>
-            <CourseManagement />
+            <CourtManagement />
           </ProtectedRoute>
         }
       />
       <Route
-        path="/admin/pre-enrollments"
-        element={
-          <ProtectedRoute allowedRoles={['admin']}>
-            <PreEnrollmentManagement />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/admin/bookings"
+        path="/bookings"
         element={
           <ProtectedRoute allowedRoles={['admin']}>
             <BookingManagement />
@@ -138,134 +95,76 @@ function AppRoutes() {
         }
       />
       <Route
-        path="/admin/virtual-event"
+        path="/customers"
         element={
           <ProtectedRoute allowedRoles={['admin']}>
-            <React.Suspense fallback={<div>Loading...</div>}>
-              <VirtualEvent />
-            </React.Suspense>
+            <CustomerManagement />
           </ProtectedRoute>
         }
       />
 
-      {/* Student Routes */}
       <Route
-        path="/student/dashboard"
+        path="/customerdashboard"
         element={
-          <ProtectedRoute allowedRoles={['student']}>
-            <StudentDashboard />
+          <ProtectedRoute allowedRoles={['customer']}>
+            <CustomerDashboard />
           </ProtectedRoute>
         }
       />
       <Route
-        path="/student/courses"
+        path="/customer/courts"
         element={
-          <ProtectedRoute allowedRoles={['student']}>
-            <OfferedCourses />
+          <ProtectedRoute allowedRoles={['customer']}>
+            <AvailableCourts />
           </ProtectedRoute>
         }
       />
       <Route
-        path="/student/enrollment"
+        path="/courts/:courtId/book"
         element={
-          <ProtectedRoute allowedRoles={['student']}>
-            <CourseEnrollment />
+          <ProtectedRoute allowedRoles={['customer']} withLayout={false}>
+            <BookCourt />
           </ProtectedRoute>
         }
       />
       <Route
-        path="/student/enrolled-courses"
+        path="/my-bookings"
         element={
-          <ProtectedRoute allowedRoles={['student']}>
-            <EnrolledCourses />
-          </ProtectedRoute>
-        }
-      />
-
-      {/* Visitor Routes */}
-      <Route
-        path="/visitor/dashboard"
-        element={
-          <ProtectedRoute allowedRoles={['visitor']}>
-            <VisitorDashboard />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/visitor/tour"
-        element={
-          <ProtectedRoute allowedRoles={['visitor']}>
-            <VirtualTour />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/visitor/book"
-        element={
-          <ProtectedRoute allowedRoles={['visitor']}>
-            <BookingSystem />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/visitor/my-bookings"
-        element={
-          <ProtectedRoute allowedRoles={['visitor']}>
-            <MyBookings />
+          <ProtectedRoute allowedRoles={['customer']}>
+            <CustomerBookings />
           </ProtectedRoute>
         }
       />
 
-      {/* Common Routes */}
-      <Route
-        path="/profile"
-        element={
-          <ProtectedRoute allowedRoles={['admin', 'student', 'visitor']}>
-            <Profile />
-          </ProtectedRoute>
-        }
-      />
-
-      {/* Default Route */}
       <Route
         path="/"
-        element={
-          user ? (
-            <Navigate to={`/${user.role}/dashboard`} />
-          ) : (
-            <Navigate to="/login" />
-          )
-        }
+        element={user ? <Navigate to={getDashboardPath(user.role)} /> : <Navigate to="/login" />}
       />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
-}
+};
 
-function App() {
-  return (
-    <Router>
-      <AuthProvider>
-        <NotificationProvider>
-          <UserProvider>
-            <CourseProvider>
-              <PreEnrollmentProvider>
-                <BookingProvider>
-                  <VirtualEventProvider>
-                    <CourseInitializer />
-                    <ThemeProvider theme={theme}>
-                      <React.Suspense fallback={<div>Loading...</div>}>
-                        <AppRoutes />
-                      </React.Suspense>
-                    </ThemeProvider>
-                  </VirtualEventProvider>
-                </BookingProvider>
-              </PreEnrollmentProvider>
-            </CourseProvider>
-          </UserProvider>
-        </NotificationProvider>
-      </AuthProvider>
-    </Router>
-  );
-}
+const App = () => (
+  <React.StrictMode>
+    <AuthProvider>
+      <NotificationProvider>
+        <UserProvider>
+          <CourtProvider>
+            <BookingProvider>
+              <ThemeProvider theme={theme}>
+                <BrowserRouter>
+                  <React.Suspense fallback={<div>Loading...</div>}>
+                    <AppRoutes />
+                  </React.Suspense>
+                </BrowserRouter>
+              </ThemeProvider>
+            </BookingProvider>
+          </CourtProvider>
+        </UserProvider>
+      </NotificationProvider>
+    </AuthProvider>
+  </React.StrictMode>
+);
 
-export default App; 
+export default App;

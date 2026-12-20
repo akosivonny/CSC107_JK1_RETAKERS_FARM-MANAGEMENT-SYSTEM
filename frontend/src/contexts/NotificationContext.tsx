@@ -25,13 +25,6 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   }, [notifications]);
 
   const addNotification = (notificationData: Omit<Notification, 'id' | 'createdAt' | 'read'>) => {
-    // Don't add error notifications for email sending failures
-    if (notificationData.type === 'error' && 
-        (notificationData.title === 'Email Error' || 
-         notificationData.message.includes('Failed to send email'))) {
-      return;
-    }
-
     const newNotification: Notification = {
       ...notificationData,
       id: Date.now().toString(),

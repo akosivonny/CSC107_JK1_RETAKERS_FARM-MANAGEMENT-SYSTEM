@@ -1,5 +1,5 @@
 {
-  "name": "eutiquio-integrated-farm-frontend",
+  "name": "pickleball-club-frontend",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -19,6 +19,7 @@
     "@mui/x-date-pickers": "^6.18.0",
     "axios": "^1.6.7",
     "date-fns": "^2.30.0",
+    "eutiquio-integrated-farm": "file:..",
     "pusher-js": "^8.4.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

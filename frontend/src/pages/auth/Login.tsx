@@ -1,121 +1,156 @@
 import React, { useState } from 'react';
 import {
+  Alert,
   Box,
   Button,
+  Checkbox,
+  FormControlLabel,
+  Link,
+  Paper,
+  Snackbar,
   TextField,
   Typography,
-  Container,
-  Paper,
-  Link,
-  Alert,
-  Snackbar,
 } from '@mui/material';
-import { useNavigate, Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 
 const Login = () => {
-  const navigate = useNavigate();
   const { login } = useAuth();
-  const [formData, setFormData] = useState({
-    email: '',
-    password: '',
-  });
+  const [formData, setFormData] = useState({ email: '', password: '' });
+  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
   const [showSuccess, setShowSuccess] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
     setError('');
 
-    // Basic validation
     if (!formData.email || !formData.password) {
-      setError('Please fill in all fields');
+      setError('Please enter your email address and password.');
       return;
     }
 
     if (!formData.email.includes('@')) {
-      setError('Please enter a valid email address');
+      setError('Please enter a valid email address.');
       return;
     }
 
     try {
-      await login(formData.email, formData.password);
+      await login(formData.email, formData.password, rememberMe);
       setShowSuccess(true);
-      // Navigation will be handled by the protected route
-    } catch (err) {
-      setError('Invalid email or password');
+    } catch {
+      setError('Invalid email or password.');
     }
   };
 
   return (
-    <Container component="main" maxWidth="xs">
-      <Box
+    <Box
+      component="main"
+      sx={{
+        minHeight: '100vh',
+        display: 'grid',
+        placeItems: 'center',
+        px: 2,
+        py: 4,
+        bgcolor: '#f1f5f9',
+      }}
+    >
+      <Paper
+        elevation={0}
         sx={{
-          marginTop: 8,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
+          width: '100%',
+          maxWidth: 400,
+          p: 3.5,
+          border: '1px solid #edf0f4',
+          borderRadius: 3,
+          boxShadow: '0 8px 18px rgba(16, 24, 40, 0.12)',
         }}
       >
-        <Paper elevation={3} sx={{ p: 4, width: '100%' }}>
-          <Typography component="h1" variant="h5" align="center" gutterBottom>
-            Sign in
+        <Typography component="h1" sx={{ color: '#00843d', fontSize: 26, fontWeight: 750 }}>
+          Pickleball Club
+        </Typography>
+        <Typography sx={{ color: '#7185a3', fontSize: 13, mt: 0.5, mb: 3.25 }}>
+          Sign in to manage your court bookings.
+        </Typography>
+
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+
+        <Box component="form" onSubmit={handleSubmit}>
+          <Typography component="label" htmlFor="email" sx={{ display: 'block', mb: 0.65, fontSize: 12, fontWeight: 600 }}>
+            Email address
           </Typography>
-          
-          {error && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {error}
-            </Alert>
-          )}
+          <TextField
+            required
+            fullWidth
+            hiddenLabel
+            size="small"
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            autoFocus
+            value={formData.email}
+            onChange={(event) => setFormData((current) => ({ ...current, email: event.target.value }))}
+            sx={{ mb: 2.25, '& .MuiOutlinedInput-root': { borderRadius: 1.5, bgcolor: '#fff' } }}
+          />
 
-          <Box component="form" onSubmit={handleSubmit} sx={{ mt: 1 }}>
-            <TextField
-              margin="normal"
-              required
-              fullWidth
-              id="email"
-              label="Email Address"
-              name="email"
-              autoComplete="email"
-              autoFocus
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              error={!!error && !formData.email}
-              helperText="Use 'admin@example.com' for admin, 'student@example.com' for student, or any other email for visitor"
-            />
-            <TextField
-              margin="normal"
-              required
-              fullWidth
-              name="password"
-              label="Password"
-              type="password"
-              id="password"
-              autoComplete="current-password"
-              value={formData.password}
-              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              error={!!error && !formData.password}
-            />
-            <Button
-              type="submit"
-              fullWidth
-              variant="contained"
-              sx={{ mt: 3, mb: 2 }}
-            >
-              Sign In
-            </Button>
+          <Typography component="label" htmlFor="password" sx={{ display: 'block', mb: 0.65, fontSize: 12, fontWeight: 600 }}>
+            Password
+          </Typography>
+          <TextField
+            required
+            fullWidth
+            hiddenLabel
+            size="small"
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            value={formData.password}
+            onChange={(event) => setFormData((current) => ({ ...current, password: event.target.value }))}
+            sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5, bgcolor: '#fff' } }}
+          />
 
-            <Box sx={{ textAlign: 'center' }}>
-              <Typography variant="body2" color="text.secondary">
-                Don't have an account?{' '}
-                <Link component={RouterLink} to="/register" variant="body2">
-                  Register here
-                </Link>
-              </Typography>
-            </Box>
-          </Box>
-        </Paper>
-      </Box>
+          <FormControlLabel
+            control={
+              <Checkbox
+                size="small"
+                checked={rememberMe}
+                onChange={(event) => setRememberMe(event.target.checked)}
+                sx={{ color: '#64748b', '&.Mui-checked': { color: '#00843d' } }}
+              />
+            }
+            label={<Typography sx={{ fontSize: 11.5 }}>Remember me</Typography>}
+            sx={{ mt: 1, mb: 0.75, ml: -0.75 }}
+          />
+
+          <Button
+            type="submit"
+            fullWidth
+            variant="contained"
+            sx={{
+              mt: 0.5,
+              py: 1.2,
+              bgcolor: '#00843d',
+              borderRadius: 1.5,
+              fontSize: 12,
+              fontWeight: 700,
+              textTransform: 'none',
+              boxShadow: 'none',
+              '&:hover': { bgcolor: '#006f35', boxShadow: 'none' },
+            }}
+          >
+            Sign in
+          </Button>
+
+          <Typography sx={{ mt: 2.25, textAlign: 'center', color: '#7185a3', fontSize: 11.5 }}>
+            Don&apos;t have an account?{' '}
+            <Link component={RouterLink} to="/register" underline="hover" sx={{ color: '#00843d', fontWeight: 700 }}>
+              Register
+            </Link>
+          </Typography>
+        </Box>
+      </Paper>
 
       <Snackbar
         open={showSuccess}
@@ -124,11 +159,11 @@ const Login = () => {
         anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
       >
         <Alert severity="success" sx={{ width: '100%' }}>
-          Login successful! Redirecting...
+          Sign in successful.
         </Alert>
       </Snackbar>
-    </Container>
+    </Box>
   );
 };
 
-export default Login; 
+export default Login;

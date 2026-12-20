@@ -1,234 +1,204 @@
 import React from 'react';
 import {
-  AppBar,
   Box,
+  Button,
   CssBaseline,
   Drawer,
   IconButton,
   List,
-  ListItem,
-  ListItemIcon,
+  ListItemButton,
   ListItemText,
-  Toolbar,
   Typography,
-  Button,
 } from '@mui/material';
 import {
-  Menu as MenuIcon,
   Dashboard as DashboardIcon,
-  People as PeopleIcon,
-  Book as BookIcon,
-  Tour as TourIcon,
-  Event as EventIcon,
-  Person as PersonIcon,
-  ExitToApp as LogoutIcon,
-  Assignment as EnrollmentIcon,
-  School as SchoolIcon,
-  CalendarMonth as BookingIcon,
+  EventAvailable as BookingIcon,
+  GridView as CourtIcon,
+  Groups as CustomersIcon,
+  Menu as MenuIcon,
+  SportsTennis as PickleballIcon,
 } from '@mui/icons-material';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 
-const drawerWidth = 240;
-
-interface MainLayoutProps {
-  children: React.ReactNode;
-}
-
-const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
+const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isAdmin = user?.role === 'admin';
+  const portalName = isAdmin ? 'Admin portal' : 'Customer portal';
+  const portalTitle = isAdmin ? 'WORKSPACE' : 'YOUR ACCOUNT';
+  const items = isAdmin
+    ? [
+        { text: 'Dashboard', path: '/admin/dashboard', icon: <DashboardIcon /> },
+        { text: 'Court management', path: '/courts', icon: <CourtIcon /> },
+        { text: 'Booking management', path: '/bookings', icon: <BookingIcon /> },
+        { text: 'Customer management', path: '/customers', icon: <CustomersIcon /> },
+      ]
+    : [
+        { text: 'Dashboard', path: '/customerdashboard', icon: <DashboardIcon /> },
+        { text: 'Available courts', path: '/customer/courts', icon: <CourtIcon /> },
+        { text: 'My bookings', path: '/my-bookings', icon: <BookingIcon /> },
+      ];
 
-  const handleDrawerToggle = () => {
-    setMobileOpen(!mobileOpen);
+  const handleLogout = () => {
+    void logout()
+      .then(() => navigate('/login'))
+      .catch((error: unknown) => {
+        console.error('Could not revoke the server session.', error);
+        navigate('/login');
+      });
   };
 
-  const getMenuItems = () => {
-    const baseItems = [
-      {
-        text: 'Profile',
-        icon: <PersonIcon />,
-        onClick: () => navigate('/profile'),
-      },
-    ];
+  const sidebar = (
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
+        minHeight: '100vh',
+        bgcolor: '#002f25',
+        color: '#e8fff7',
+        px: 2.25,
+        py: 3,
+      }}
+    >
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3.5, px: 0.25 }}>
+        <Box
+          sx={{
+            display: 'grid',
+            placeItems: 'center',
+            width: 40,
+            height: 40,
+            borderRadius: 2,
+            bgcolor: '#007b5b',
+            color: '#d8fff2',
+            '& svg': { fontSize: 22 },
+          }}
+        >
+          <PickleballIcon />
+        </Box>
+        <Box>
+          <Typography sx={{ fontSize: 13, fontWeight: 800, lineHeight: 1.5 }}>
+            PICKLEBALL
+          </Typography>
+          <Typography sx={{ color: '#a5d6c6', fontSize: 11 }}>{portalName}</Typography>
+        </Box>
+      </Box>
 
-    const roleSpecificItems = {
-      admin: [
-        {
-          text: 'Dashboard',
-          icon: <DashboardIcon />,
-          onClick: () => navigate('/admin/dashboard'),
-        },
-        {
-          text: 'Pre-Enrollments',
-          icon: <EnrollmentIcon />,
-          onClick: () => navigate('/admin/pre-enrollments'),
-        },
-        {
-          text: 'User Management',
-          icon: <PeopleIcon />,
-          onClick: () => navigate('/admin/users'),
-        },
-        {
-          text: 'Course Management',
-          icon: <BookIcon />,
-          onClick: () => navigate('/admin/courses'),
-        },
-        {
-          text: 'Booking Management',
-          icon: <BookingIcon />,
-          onClick: () => navigate('/admin/bookings'),
-        },
-        {
-          text: 'Virtual Event',
-          icon: <EventIcon />,
-          onClick: () => navigate('/admin/virtual-event'),
-        },
-      ],
-      student: [
-        {
-          text: 'Dashboard',
-          icon: <DashboardIcon />,
-          onClick: () => navigate('/student/dashboard'),
-        },
-        {
-          text: 'Course Enrollment',
-          icon: <BookIcon />,
-          onClick: () => navigate('/student/enrollment'),
-        },
-        {
-          text: 'My Courses',
-          icon: <SchoolIcon />,
-          onClick: () => navigate('/student/enrolled-courses'),
-        },
-      ],
-      visitor: [
-        {
-          text: 'Dashboard',
-          icon: <DashboardIcon />,
-          onClick: () => navigate('/visitor/dashboard'),
-        },
-        {
-          text: 'Virtual Tour',
-          icon: <TourIcon />,
-          onClick: () => navigate('/visitor/tour'),
-        },
-        {
-          text: 'Book Visit',
-          icon: <EventIcon />,
-          onClick: () => navigate('/visitor/book'),
-        },
-        {
-          text: 'My Bookings',
-          icon: <BookingIcon />,
-          onClick: () => navigate('/visitor/my-bookings'),
-        },
-      ],
-    };
-
-    return [
-      ...(user ? roleSpecificItems[user.role] : []),
-      ...baseItems,
-      {
-        text: 'Logout',
-        icon: <LogoutIcon />,
-        onClick: () => {
-          logout();
-          navigate('/login');
-        },
-      },
-    ];
-  };
-
-  const drawer = (
-    <div>
-      <Toolbar>
-        <Typography variant="h6" noWrap component="div">
-          Eutiquio Integrated Farm
-        </Typography>
-      </Toolbar>
-      <List>
-        {getMenuItems().map((item) => (
-          <ListItem button key={item.text} onClick={item.onClick}>
-            <ListItemIcon>{item.icon}</ListItemIcon>
-            <ListItemText primary={item.text} />
-          </ListItem>
-        ))}
+      <Typography
+        sx={{
+          px: 1.25,
+          mb: 1.2,
+          color: '#32d8a4',
+          fontSize: 10,
+          fontWeight: 800,
+          letterSpacing: '0.14em',
+        }}
+      >
+        {portalTitle}
+      </Typography>
+      <List disablePadding>
+        {items.map((item) => {
+          const active = location.pathname === item.path;
+          return (
+            <ListItemButton
+              key={item.text}
+              onClick={() => {
+                navigate(item.path);
+                setMobileOpen(false);
+              }}
+              sx={{
+                mb: 0.5,
+                px: 1.5,
+                borderRadius: 2,
+                color: '#e8fff7',
+                bgcolor: active ? '#006d50' : 'transparent',
+                '&:hover': { bgcolor: active ? '#006d50' : 'rgba(255,255,255,0.07)' },
+              }}
+            >
+              <Box sx={{ display: 'flex', mr: 1.25, color: '#a5d6c6', '& svg': { fontSize: 18 } }}>
+                {item.icon}
+              </Box>
+              <ListItemText
+                primary={item.text}
+                primaryTypographyProps={{ sx: { fontSize: 12, fontWeight: 650 } }}
+              />
+            </ListItemButton>
+          );
+        })}
       </List>
-    </div>
+
+      <Box sx={{ flexGrow: 1 }} />
+      <Button
+        onClick={handleLogout}
+        sx={{
+          justifyContent: 'flex-start',
+          px: 1.5,
+          color: '#9de9d0',
+          fontSize: 12,
+          fontWeight: 700,
+          textTransform: 'none',
+        }}
+      >
+        Log out
+      </Button>
+    </Box>
   );
 
   return (
-    <Box sx={{ display: 'flex' }}>
+    <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: '#f7f9fb' }}>
       <CssBaseline />
-      <AppBar
-        position="fixed"
+      <Box
+        component="aside"
         sx={{
-          width: { sm: `calc(100% - ${drawerWidth}px)` },
-          ml: { sm: `${drawerWidth}px` },
+          display: { xs: 'none', sm: 'block' },
+          width: 228,
+          flexShrink: 0,
+          borderRight: '1px solid #dfe5e9',
         }}
       >
-        <Toolbar>
+        {sidebar}
+      </Box>
+      <Drawer
+        variant="temporary"
+        open={mobileOpen}
+        onClose={() => setMobileOpen(false)}
+        ModalProps={{ keepMounted: true }}
+        sx={{
+          display: { xs: 'block', sm: 'none' },
+          '& .MuiDrawer-paper': { boxSizing: 'border-box', width: 260 },
+        }}
+      >
+        {sidebar}
+      </Drawer>
+      <Box component="main" sx={{ flexGrow: 1, minWidth: 0 }}>
+        <Box
+          sx={{
+            display: { xs: 'flex', sm: 'none' },
+            alignItems: 'center',
+            minHeight: 58,
+            px: 1.5,
+            borderBottom: '1px solid #e4e9ef',
+            bgcolor: '#fff',
+          }}
+        >
           <IconButton
-            color="inherit"
-            aria-label="open drawer"
-            edge="start"
-            onClick={handleDrawerToggle}
-            sx={{ mr: 2, display: { sm: 'none' } }}
+            aria-label="Open navigation"
+            onClick={() => setMobileOpen(true)}
+            sx={{ mr: 1, color: '#005b43' }}
           >
             <MenuIcon />
           </IconButton>
-          <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
-            {user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : ''} Dashboard
+          <Typography sx={{ color: '#003b2d', fontSize: 13, fontWeight: 800 }}>
+            PICKLEBALL · {isAdmin ? 'ADMIN' : 'CUSTOMER'}
           </Typography>
-          <Button color="inherit" onClick={() => navigate('/profile')}>
-            {user?.name}
-          </Button>
-        </Toolbar>
-      </AppBar>
-      <Box
-        component="nav"
-        sx={{ width: { sm: drawerWidth }, flexShrink: { sm: 0 } }}
-      >
-        <Drawer
-          variant="temporary"
-          open={mobileOpen}
-          onClose={handleDrawerToggle}
-          ModalProps={{
-            keepMounted: true, // Better open performance on mobile.
-          }}
-          sx={{
-            display: { xs: 'block', sm: 'none' },
-            '& .MuiDrawer-paper': { boxSizing: 'border-box', width: drawerWidth },
-          }}
-        >
-          {drawer}
-        </Drawer>
-        <Drawer
-          variant="permanent"
-          sx={{
-            display: { xs: 'none', sm: 'block' },
-            '& .MuiDrawer-paper': { boxSizing: 'border-box', width: drawerWidth },
-          }}
-          open
-        >
-          {drawer}
-        </Drawer>
-      </Box>
-      <Box
-        component="main"
-        sx={{
-          flexGrow: 1,
-          p: 3,
-          width: { sm: `calc(100% - ${drawerWidth}px)` },
-        }}
-      >
-        <Toolbar />
+        </Box>
         {children}
       </Box>
     </Box>
   );
 };
 
-export default MainLayout; 
+export default MainLayout;

@@ -1,16 +1,17 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { useNotifications } from './NotificationContext';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { format } from 'date-fns';
 import emailjs from '@emailjs/browser';
+import { useNotifications } from './NotificationContext';
+import { useAuth } from './AuthContext';
+import { api, apiErrorMessage } from '../services/api';
 
-// EmailJS configuration
 const EMAILJS_SERVICE_ID = 'service_c9nmkwm';
 const EMAILJS_TEMPLATE_ID = 'template_yaylpcx';
 const EMAILJS_PUBLIC_KEY = '6jAZsNiNZ3fO9zTjS';
 
 export interface Booking {
   id: string;
-  visitorName: string;
+  customerName: string;
   email: string;
   visitDate: string;
   groupSize: number;
@@ -18,16 +19,39 @@ export interface Booking {
   specialRequirements: string;
   status: 'pending' | 'approved' | 'rejected';
   adminFeedback?: string;
+  courtId?: string;
+  courtName?: string;
+  endTime?: string;
+  amount?: number;
+  paymentStatus?: 'paid' | 'unpaid';
   createdAt: string;
+}
+
+interface NewBooking {
+  customerName: string;
+  email: string;
+  visitDate: string;
+  groupSize: number;
+  purpose: string;
+  specialRequirements: string;
+  courtId: string;
+  endTime: string;
 }
 
 interface BookingContextType {
   bookings: Booking[];
-  addBooking: (booking: Omit<Booking, 'id' | 'status' | 'createdAt'>) => Promise<void>;
-  updateBookingStatus: (id: string, status: Booking['status'], feedback?: string) => Promise<void>;
-  getVisitorBookings: (email: string) => Booking[];
+  loading: boolean;
+  error: string | null;
+  addBooking: (booking: NewBooking) => Promise<Booking>;
+  updateBookingStatus: (
+    id: string,
+    status: Booking['status'],
+    feedback?: string,
+  ) => Promise<void>;
+  getCustomerBookings: (email: string) => Booking[];
   getAllBookings: () => Booking[];
-  deleteBooking: (id: string) => void;
+  deleteBooking: (id: string) => Promise<void>;
+  refreshBookings: () => Promise<void>;
 }
 
 const BookingContext = createContext<BookingContextType | undefined>(undefined);
@@ -41,125 +65,124 @@ export const useBookings = () => {
 };
 
 export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [bookings, setBookings] = useState<Booking[]>(() => {
-    const savedBookings = localStorage.getItem('bookings');
-    return savedBookings ? JSON.parse(savedBookings) : [];
-  });
-
+  const { user, isAuthenticated } = useAuth();
   const { addNotification } = useNotifications();
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const refreshBookings = useCallback(async () => {
+    if (!isAuthenticated) {
+      setBookings([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await api.get<Booking[]>('/bookings');
+      setBookings(response.data);
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+      throw requestError;
+    } finally {
+      setLoading(false);
+    }
+  }, [isAuthenticated]);
 
   useEffect(() => {
-    localStorage.setItem('bookings', JSON.stringify(bookings));
-  }, [bookings]);
+    void refreshBookings().catch(() => undefined);
+  }, [refreshBookings]);
 
-  const addBooking = async (newBooking: Omit<Booking, 'id' | 'status' | 'createdAt'>) => {
-    const booking: Booking = {
-      ...newBooking,
-      id: Date.now().toString(),
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-    };
-    setBookings(prev => [...prev, booking]);
+  const addBooking = async (newBooking: NewBooking) => {
+    const start = new Date(newBooking.visitDate);
+    const result = await api.post<Booking>('/bookings', {
+      courtId: newBooking.courtId,
+      bookingDate: format(start, 'yyyy-MM-dd'),
+      startTime: format(start, 'HH:mm'),
+      endTime: newBooking.endTime,
+      groupSize: newBooking.groupSize,
+      purpose: newBooking.purpose,
+      specialRequirements: newBooking.specialRequirements,
+    });
 
-    // Add notification for admin
+    const booking = result.data;
+    setBookings((current) => [booking, ...current]);
     addNotification({
       userId: 'admin',
-      title: 'New Booking Request',
-      message: `New visit booking from ${newBooking.visitorName} for ${format(new Date(newBooking.visitDate), 'PPP p')}`,
+      title: 'New Court Booking',
+      message: `New court booking from ${booking.customerName} for ${format(new Date(booking.visitDate), 'PPP p')}`,
       type: 'info',
     });
+    return booking;
   };
 
   const updateBookingStatus = async (
     id: string,
     status: Booking['status'],
-    feedback?: string
+    feedback?: string,
   ) => {
-    setBookings(prev =>
-      prev.map(booking => {
-        if (booking.id === id) {
-          const statusChanged = booking.status !== status;
-          const feedbackChanged = booking.adminFeedback !== feedback;
-          
-          // Add notification for visitor when their booking status or feedback changes
-          if (statusChanged || feedbackChanged) {
-            addNotification({
-              userId: booking.email,
-              title: statusChanged ? 'Booking Status Updated' : 'New Feedback Received',
-              message: statusChanged 
-                ? `Your booking for ${format(new Date(booking.visitDate), 'PPP p')} has been ${status}${feedback ? `: ${feedback}` : ''}`
-                : `New feedback received for your booking: ${feedback}`,
-              type: statusChanged 
-                ? (status === 'approved' ? 'success' : status === 'rejected' ? 'error' : 'info')
-                : 'info',
-            });
+    const response = await api.patch<Booking>(`/bookings/${id}/status`, {
+      status,
+      adminFeedback: feedback,
+    });
+    const updatedBooking = response.data;
+    setBookings((current) => current.map((booking) => (
+      booking.id === id ? updatedBooking : booking
+    )));
 
-            // Send email notification to visitor
-            const emailParams = {
-              to_email: booking.email,
-              to_name: booking.visitorName.split(' ')[0],
-              visitor_full_name: booking.visitorName,
-              visit_date: format(new Date(booking.visitDate), 'PPP p'),
-              booking_status: status,
-              feedback: feedback || 'No additional feedback provided',
-              purpose: booking.purpose,
-              group_size: booking.groupSize,
-              reply_to: booking.email,
-              from_name: 'Eutiquio Integrated Farm'
-            };
+    addNotification({
+      userId: updatedBooking.email,
+      title: 'Booking Status Updated',
+      message: `Your booking for ${format(new Date(updatedBooking.visitDate), 'PPP p')} has been ${status}${feedback ? `: ${feedback}` : ''}`,
+      type: status === 'approved' ? 'success' : 'error',
+    });
 
-            try {
-              emailjs.send(
-                EMAILJS_SERVICE_ID,
-                EMAILJS_TEMPLATE_ID,
-                emailParams,
-                EMAILJS_PUBLIC_KEY
-              ).then(
-                (result) => {
-                  console.log('Email sent successfully:', result);
-                  addNotification({
-                    userId: 'admin',
-                    title: 'Email Sent',
-                    message: `Notification email sent to ${booking.visitorName} (${booking.email})`,
-                    type: 'success',
-                  });
-                },
-                (error) => {
-                  console.error('Email sending failed:', error);
-                  addNotification({
-                    userId: 'admin',
-                    title: 'Email Error',
-                    message: `Failed to send email to ${booking.visitorName} (${booking.email}): ${error.text}`,
-                    type: 'error',
-                  });
-                }
-              );
-            } catch (error) {
-              console.error('Email sending failed:', error);
-            }
-          }
-
-          return { ...booking, status, adminFeedback: feedback };
-        }
-        return booking;
-      })
+    void emailjs.send(
+      EMAILJS_SERVICE_ID,
+      EMAILJS_TEMPLATE_ID,
+      {
+        to_email: updatedBooking.email,
+        to_name: updatedBooking.customerName.split(' ')[0],
+        customer_full_name: updatedBooking.customerName,
+        visit_date: format(new Date(updatedBooking.visitDate), 'PPP p'),
+        booking_status: status,
+        feedback: feedback || 'No additional feedback provided',
+        purpose: updatedBooking.purpose,
+        group_size: updatedBooking.groupSize,
+        reply_to: updatedBooking.email,
+        from_name: 'Pickleball Club',
+      },
+      EMAILJS_PUBLIC_KEY,
+    ).then(
+      () => addNotification({
+        userId: 'admin',
+        title: 'Email Sent',
+        message: `Notification email sent to ${updatedBooking.customerName} (${updatedBooking.email})`,
+        type: 'success',
+      }),
+      (sendError: Error) => addNotification({
+        userId: 'admin',
+        title: 'Email Error',
+        message: `Failed to send email to ${updatedBooking.customerName} (${updatedBooking.email}): ${sendError.message}`,
+        type: 'error',
+      }),
     );
   };
 
-  const getVisitorBookings = (email: string) => {
-    return bookings.filter(booking => booking.email === email);
-  };
-
+  const getCustomerBookings = (email: string) => user?.role === 'admin'
+    ? bookings.filter((booking) => booking.email === email)
+    : bookings;
   const getAllBookings = () => bookings;
 
-  const deleteBooking = (id: string) => {
-    setBookings(prev => prev.filter(booking => booking.id !== id));
-    
-    // Add notification for admin
+  const deleteBooking = async (id: string) => {
+    await api.delete(`/bookings/${id}`);
+    setBookings((current) => current.filter((booking) => booking.id !== id));
     addNotification({
       userId: 'admin',
       title: 'Booking Deleted',
-      message: 'A booking has been deleted from the system',
+      message: 'A booking has been deleted from the system.',
       type: 'info',
     });
   };
@@ -168,14 +191,17 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     <BookingContext.Provider
       value={{
         bookings,
+        loading,
+        error,
         addBooking,
         updateBookingStatus,
-        getVisitorBookings,
+        getCustomerBookings,
         getAllBookings,
         deleteBooking,
+        refreshBookings,
       }}
     >
       {children}
     </BookingContext.Provider>
   );
-}; 
+};

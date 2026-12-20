@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   Container,
   Paper,
@@ -22,7 +22,6 @@ import {
   Button,
   Alert,
   CircularProgress,
-  Snackbar,
 } from '@mui/material';
 import {
   Edit as EditIcon,
@@ -33,10 +32,10 @@ import {
 } from '@mui/icons-material';
 import { useUsers } from '../../contexts/UserContext';
 import { User, UserRole } from '../../types';
-import { clearAllStudentData } from '../../utils/clearData';
+import { apiErrorMessage } from '../../services/api';
 
 const UserManagement = () => {
-  const { users, updateUser, deleteUser, refreshUsers } = useUsers();
+  const { users, loading, error, updateUser, deleteUser, refreshUsers } = useUsers();
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchTerm, setSearchTerm] = useState('');
@@ -46,25 +45,18 @@ const UserManagement = () => {
   const [editFormData, setEditFormData] = useState<Partial<User>>({});
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
-  const [snackbar, setSnackbar] = useState({
-    open: false,
-    message: '',
-    severity: 'success' as 'success' | 'error',
-  });
-
-  // Auto-refresh on mount and periodically
-  useEffect(() => {
-    refreshUsers();
-    const interval = setInterval(refreshUsers, 5000); // Refresh every 5 seconds
-    return () => clearInterval(interval);
-  }, [refreshUsers]);
 
   // Manual refresh handler
-  const handleRefresh = () => {
+  const handleRefresh = async () => {
     setIsRefreshing(true);
-    refreshUsers();
-    setTimeout(() => setIsRefreshing(false), 1000);
+    try {
+      await refreshUsers();
+      setAlert({ type: 'success', message: 'User list refreshed.' });
+    } catch (refreshError) {
+      setAlert({ type: 'error', message: apiErrorMessage(refreshError) });
+    } finally {
+      setIsRefreshing(false);
+    }
   };
 
   // Filter users based on search term and role
@@ -104,52 +96,39 @@ const UserManagement = () => {
     setIsEditDialogOpen(true);
   };
 
-  const handleEditSubmit = () => {
+  const handleEditSubmit = async () => {
     if (selectedUser && editFormData) {
-      updateUser(selectedUser.id, editFormData);
-      setAlert({ type: 'success', message: 'User updated successfully' });
-      setIsEditDialogOpen(false);
-      setTimeout(() => setAlert(null), 3000);
+      try {
+        await updateUser(selectedUser.id, editFormData);
+        setAlert({ type: 'success', message: 'User updated successfully' });
+        setIsEditDialogOpen(false);
+      } catch (updateError) {
+        setAlert({ type: 'error', message: apiErrorMessage(updateError) });
+      }
     }
   };
 
-  const handleDeleteUser = (userId: string) => {
+  const handleDeleteUser = async (userId: string) => {
     if (window.confirm('Are you sure you want to delete this user?')) {
-      deleteUser(userId);
-      setAlert({ type: 'success', message: 'User deleted successfully' });
-      setTimeout(() => setAlert(null), 3000);
+      try {
+        await deleteUser(userId);
+        setAlert({ type: 'success', message: 'User deleted successfully' });
+      } catch (deleteError) {
+        setAlert({ type: 'error', message: apiErrorMessage(deleteError) });
+      }
     }
   };
 
-  const handleToggleStatus = (user: User) => {
+  const handleToggleStatus = async (user: User) => {
     const newStatus = user.status === 'active' ? 'inactive' : 'active';
-    updateUser(user.id, { status: newStatus });
-    setAlert({ 
-      type: 'success', 
-      message: `User ${newStatus === 'active' ? 'activated' : 'deactivated'} successfully` 
-    });
-    setTimeout(() => setAlert(null), 3000);
-  };
-
-  const handleClearAllStudentData = () => {
-    setConfirmDialogOpen(true);
-  };
-
-  const handleConfirmClear = () => {
-    const result = clearAllStudentData();
-    setConfirmDialogOpen(false);
-    
-    setSnackbar({
-      open: true,
-      message: result.message,
-      severity: result.success ? 'success' : 'error',
-    });
-
-    // Reload the page after successful clearing to refresh the data
-    if (result.success) {
-      setTimeout(() => {
-        window.location.reload();
-      }, 1500);
+    try {
+      await updateUser(user.id, { status: newStatus });
+      setAlert({
+        type: 'success',
+        message: `User ${newStatus === 'active' ? 'activated' : 'deactivated'} successfully`,
+      });
+    } catch (updateError) {
+      setAlert({ type: 'error', message: apiErrorMessage(updateError) });
     }
   };
 
@@ -164,6 +143,7 @@ const UserManagement = () => {
           {alert.message}
         </Alert>
       )}
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
       <Paper sx={{ p: 2, mb: 2 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
@@ -202,8 +182,7 @@ const UserManagement = () => {
           >
             <MenuItem value="all">All Roles</MenuItem>
             <MenuItem value="admin">Admin</MenuItem>
-            <MenuItem value="student">Student</MenuItem>
-            <MenuItem value="visitor">Visitor</MenuItem>
+            <MenuItem value="customer">Customer</MenuItem>
           </TextField>
         </Box>
 
@@ -243,9 +222,7 @@ const UserManagement = () => {
                         color={
                           user.role === 'admin' 
                             ? 'error' 
-                            : user.role === 'student' 
-                              ? 'primary' 
-                              : 'default'
+                            : 'primary'
                         }
                         size="small"
                       />
@@ -284,7 +261,12 @@ const UserManagement = () => {
                     </TableCell>
                   </TableRow>
                 ))}
-              {sortedUsers.length === 0 && (
+              {loading && (
+                <TableRow>
+                  <TableCell colSpan={7} align="center"><CircularProgress size={24} /></TableCell>
+                </TableRow>
+              )}
+              {!loading && sortedUsers.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={7} align="center">
                     No users found
@@ -342,8 +324,8 @@ const UserManagement = () => {
               value={editFormData.role || ''}
               onChange={(e) => setEditFormData({ ...editFormData, role: e.target.value as UserRole })}
             >
-              <MenuItem value="student">Student</MenuItem>
-              <MenuItem value="visitor">Visitor</MenuItem>
+              <MenuItem value="admin">Admin</MenuItem>
+              <MenuItem value="customer">Customer</MenuItem>
             </TextField>
             <TextField
               select
@@ -365,44 +347,6 @@ const UserManagement = () => {
         </DialogActions>
       </Dialog>
 
-      {/* Confirmation Dialog */}
-      <Dialog open={confirmDialogOpen} onClose={() => setConfirmDialogOpen(false)}>
-        <DialogTitle>Clear All Student Data</DialogTitle>
-        <DialogContent>
-          <Typography>
-            Are you sure you want to clear all student data? This action will:
-          </Typography>
-          <Box component="ul" sx={{ mt: 1 }}>
-            <li>Delete all student accounts</li>
-            <li>Remove all enrollment records</li>
-            <li>Clear all student sessions</li>
-          </Box>
-          <Typography color="error" sx={{ mt: 2 }}>
-            This action cannot be undone!
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmDialogOpen(false)}>Cancel</Button>
-          <Button onClick={handleConfirmClear} color="error" variant="contained">
-            Clear All Data
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* Snackbar for feedback */}
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
     </Container>
   );
 };

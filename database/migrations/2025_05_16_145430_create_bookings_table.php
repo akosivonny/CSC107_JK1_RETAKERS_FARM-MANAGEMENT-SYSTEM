@@ -11,17 +11,19 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('bookings', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('visitor_id')->constrained()->onDelete('cascade');
-            $table->date('visit_date');
-            $table->time('visit_time');
-            $table->integer('number_of_visitors');
-            $table->text('purpose')->nullable();
-            $table->enum('status', ['pending', 'confirmed', 'cancelled'])->default('pending');
-            $table->text('notes')->nullable();
-            $table->timestamps();
-        });
+        if (!Schema::hasTable('bookings')) {
+            Schema::create('bookings', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('visitor_id')->constrained()->onDelete('cascade');
+                $table->date('visit_date');
+                $table->time('visit_time');
+                $table->integer('number_of_visitors');
+                $table->text('purpose')->nullable();
+                $table->enum('status', ['pending', 'confirmed', 'cancelled'])->default('pending');
+                $table->text('notes')->nullable();
+                $table->timestamps();
+            });
+        }
     }
 
     /**

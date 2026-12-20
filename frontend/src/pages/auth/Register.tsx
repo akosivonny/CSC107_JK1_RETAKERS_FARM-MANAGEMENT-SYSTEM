@@ -1,242 +1,224 @@
 import React, { useState } from 'react';
 import {
+  Alert,
   Box,
   Button,
+  Link,
+  Paper,
+  Snackbar,
   TextField,
   Typography,
-  Container,
-  Paper,
-  Link,
-  Alert,
-  Snackbar,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
 } from '@mui/material';
-import { useNavigate, Link as RouterLink } from 'react-router-dom';
-import { UserRole } from '../../types';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { useUsers } from '../../contexts/UserContext';
+import { apiErrorMessage } from '../../services/api';
 
 const Register = () => {
   const navigate = useNavigate();
   const { register } = useAuth();
-  const { addUser } = useUsers();
-  
+
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: '',
     confirmPassword: '',
-    role: '' as UserRole,
-    phone: '',
-    address: '',
   });
   const [error, setError] = useState('');
   const [showSuccess, setShowSuccess] = useState(false);
 
   const validateForm = () => {
-    if (!formData.name || !formData.email || !formData.password || !formData.confirmPassword || !formData.role) {
-      setError('Please fill in all fields');
+    if (!formData.name.trim() || !formData.email || !formData.password || !formData.confirmPassword) {
+      setError('Please complete all fields.');
       return false;
     }
 
     if (!formData.email.includes('@')) {
-      setError('Please enter a valid email address');
+      setError('Please enter a valid email address.');
       return false;
     }
 
     if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters long');
+      setError('Password must be at least 6 characters long.');
       return false;
     }
 
     if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match');
+      setError('Passwords do not match.');
       return false;
     }
 
     return true;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
     setError('');
 
-    if (!validateForm()) {
-      return;
-    }
+    if (!validateForm()) return;
+
+    const customerData = {
+      name: formData.name.trim(),
+      email: formData.email.trim(),
+      password: formData.password,
+      passwordConfirmation: formData.confirmPassword,
+    };
 
     try {
-      // First, register the user with authentication
-      await register(formData);
-
-      // Then, add the user to the UserContext for immediate recording
-      addUser({
-        name: formData.name,
-        email: formData.email,
-        role: formData.role,
-        phone: formData.phone,
-        address: formData.address,
-      });
-
+      await register(customerData);
       setShowSuccess(true);
-      
-      // Redirect to login after successful registration
-      setTimeout(() => {
-        navigate('/login');
-      }, 1500);
-    } catch (err) {
-      setError('Registration failed. Please try again.');
+      window.setTimeout(() => navigate('/login'), 1500);
+    } catch (registrationError) {
+      setError(apiErrorMessage(registrationError));
     }
   };
 
+  const fieldSx = {
+    mb: 2,
+    '& .MuiOutlinedInput-root': { borderRadius: 1.5, bgcolor: '#fff' },
+  };
+
   return (
-    <Container component="main" maxWidth="xs">
-      <Box
+    <Box
+      component="main"
+      sx={{
+        minHeight: '100vh',
+        display: 'grid',
+        placeItems: 'center',
+        px: 2,
+        py: 4,
+        bgcolor: '#f1f5f9',
+      }}
+    >
+      <Paper
+        elevation={0}
         sx={{
-          marginTop: 8,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
+          width: '100%',
+          maxWidth: 400,
+          p: 3.5,
+          border: '1px solid #edf0f4',
+          borderRadius: 3,
+          boxShadow: '0 8px 18px rgba(16, 24, 40, 0.12)',
         }}
       >
-        <Paper elevation={3} sx={{ p: 4, width: '100%' }}>
-          <Typography component="h1" variant="h5" align="center" gutterBottom>
-            Create Account
+        <Typography component="h1" sx={{ color: '#00843d', fontSize: 26, fontWeight: 750 }}>
+          Create your account
+        </Typography>
+        <Typography sx={{ color: '#7185a3', fontSize: 13, mt: 0.5, mb: 3.25 }}>
+          Join our pickleball community.
+        </Typography>
+
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+
+        <Box component="form" onSubmit={handleSubmit}>
+          <Typography component="label" htmlFor="name" sx={{ display: 'block', mb: 0.65, fontSize: 12, fontWeight: 600 }}>
+            Full name
           </Typography>
+          <TextField
+            required
+            fullWidth
+            hiddenLabel
+            size="small"
+            id="name"
+            name="name"
+            autoComplete="name"
+            autoFocus
+            value={formData.name}
+            onChange={(event) => setFormData((current) => ({ ...current, name: event.target.value }))}
+            sx={fieldSx}
+          />
 
-          {error && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {error}
-            </Alert>
-          )}
+          <Typography component="label" htmlFor="email" sx={{ display: 'block', mb: 0.65, fontSize: 12, fontWeight: 600 }}>
+            Email address
+          </Typography>
+          <TextField
+            required
+            fullWidth
+            hiddenLabel
+            size="small"
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            value={formData.email}
+            onChange={(event) => setFormData((current) => ({ ...current, email: event.target.value }))}
+            sx={fieldSx}
+          />
 
-          <Box component="form" onSubmit={handleSubmit} sx={{ mt: 1 }}>
-            <TextField
-              margin="normal"
-              required
-              fullWidth
-              id="name"
-              label="Full Name"
-              name="name"
-              autoComplete="name"
-              autoFocus
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              error={!!error && !formData.name}
-            />
-            <TextField
-              margin="normal"
-              required
-              fullWidth
-              id="email"
-              label="Email Address"
-              name="email"
-              autoComplete="email"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              error={!!error && !formData.email}
-            />
-            
-            <FormControl fullWidth margin="normal">
-              <InputLabel id="role-label">Role</InputLabel>
-              <Select
-                labelId="role-label"
-                id="role"
-                value={formData.role}
-                label="Role"
-                onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
-              >
-                <MenuItem value="student">Student</MenuItem>
-                <MenuItem value="visitor">Visitor</MenuItem>
-              </Select>
-            </FormControl>
+          <Typography component="label" htmlFor="password" sx={{ display: 'block', mb: 0.65, fontSize: 12, fontWeight: 600 }}>
+            Password
+          </Typography>
+          <TextField
+            required
+            fullWidth
+            hiddenLabel
+            size="small"
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            value={formData.password}
+            onChange={(event) => setFormData((current) => ({ ...current, password: event.target.value }))}
+            sx={fieldSx}
+          />
 
-            <TextField
-              margin="normal"
-              fullWidth
-              id="phone"
-              label="Phone Number (Optional)"
-              name="phone"
-              value={formData.phone}
-              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-            />
+          <Typography component="label" htmlFor="confirmPassword" sx={{ display: 'block', mb: 0.65, fontSize: 12, fontWeight: 600 }}>
+            Confirm password
+          </Typography>
+          <TextField
+            required
+            fullWidth
+            hiddenLabel
+            size="small"
+            id="confirmPassword"
+            name="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            value={formData.confirmPassword}
+            onChange={(event) => setFormData((current) => ({ ...current, confirmPassword: event.target.value }))}
+            sx={fieldSx}
+          />
 
-            <TextField
-              margin="normal"
-              fullWidth
-              id="address"
-              label="Address (Optional)"
-              name="address"
-              multiline
-              rows={2}
-              value={formData.address}
-              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-            />
+          <Button
+            type="submit"
+            fullWidth
+            variant="contained"
+            sx={{
+              mt: 0.25,
+              mb: 0.25,
+              py: 1.2,
+              bgcolor: '#00843d',
+              borderRadius: 1.5,
+              fontSize: 12,
+              fontWeight: 700,
+              textTransform: 'none',
+              boxShadow: 'none',
+              '&:hover': { bgcolor: '#006f35', boxShadow: 'none' },
+            }}
+          >
+            Create account
+          </Button>
 
-            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-              Note: Admin accounts are managed by system administrators only.
-            </Typography>
-
-            <TextField
-              margin="normal"
-              required
-              fullWidth
-              name="password"
-              label="Password"
-              type="password"
-              id="password"
-              value={formData.password}
-              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              error={!!error && !formData.password}
-            />
-            <TextField
-              margin="normal"
-              required
-              fullWidth
-              name="confirmPassword"
-              label="Confirm Password"
-              type="password"
-              id="confirmPassword"
-              value={formData.confirmPassword}
-              onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-              error={!!error && !formData.confirmPassword}
-            />
-            <Button
-              type="submit"
-              fullWidth
-              variant="contained"
-              sx={{ mt: 3, mb: 2 }}
-            >
-              Register
-            </Button>
-
-            <Box sx={{ textAlign: 'center' }}>
-              <Typography variant="body2" color="text.secondary">
-                Already have an account?{' '}
-                <Link component={RouterLink} to="/login" variant="body2">
-                  Sign in here
-                </Link>
-              </Typography>
-            </Box>
-          </Box>
-        </Paper>
-      </Box>
+          <Typography sx={{ mt: 2.25, textAlign: 'center', color: '#7185a3', fontSize: 11.5 }}>
+            Already registered?{' '}
+            <Link component={RouterLink} to="/login" underline="hover" sx={{ color: '#00843d', fontWeight: 700 }}>
+              Sign in
+            </Link>
+          </Typography>
+        </Box>
+      </Paper>
 
       <Snackbar
         open={showSuccess}
-        autoHideDuration={3000}
+        autoHideDuration={1500}
         onClose={() => setShowSuccess(false)}
         anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
       >
         <Alert severity="success" sx={{ width: '100%' }}>
-          Registration successful! Redirecting to login...
+          Account created. Redirecting to sign in...
         </Alert>
       </Snackbar>
-    </Container>
+    </Box>
   );
 };
 
-export default Register; 
+export default Register;

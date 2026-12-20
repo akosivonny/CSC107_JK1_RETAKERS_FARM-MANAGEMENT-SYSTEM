@@ -31,7 +31,7 @@ class AuthController extends Controller
                 'name' => $request->name,
                 'email' => $request->email,
                 'password' => Hash::make($request->password),
-                'role' => 'user' // Default role
+                'role' => 'customer',
             ]);
 
             $token = $user->createToken('auth_token')->plainTextToken;
@@ -77,6 +77,14 @@ class AuthController extends Controller
                 ], 401);
             }
 
+            if ($user->status === 'inactive') {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'This account is inactive.',
+                ], 403);
+            }
+
+            $user->forceFill(['last_login_at' => now()])->save();
             $token = $user->createToken('auth_token')->plainTextToken;
 
             return response()->json([
